@@ -13,7 +13,7 @@ import 'escenario.dart';
 import 'nova_efecto.dart';
 import 'tecla.dart';
 
-// El "motor" del juego (el Controlador de tu MVC).
+// El "motor" del juego (el Controlador de MVC).
 class RitnovaGame extends FlameGame with TapCallbacks {
   static const int carriles = 4;
 

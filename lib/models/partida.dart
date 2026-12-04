@@ -4,7 +4,7 @@ import 'habilidades.dart';
 // Los resultados posibles. "hold" = tecla larga mantenida hasta el final.
 enum Juicio { perfect, great, bad, miss, hold }
 
-// Clase "Partida" de tu diagrama. Es un ChangeNotifier: cada vez que algo
+// Clase "Partida". Es un ChangeNotifier: cada vez que algo
 // cambia, avisa a la pantalla para que se actualice sola.
 class Partida extends ChangeNotifier {
   static const int vidaMaxima = 100; // vida con la que empieza cada partida

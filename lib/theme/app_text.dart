@@ -2,7 +2,7 @@
    import 'package:google_fonts/google_fonts.dart';
    import 'app_colors.dart';
 
-   // Los 4 estilos de texto de tu Figma, todos con Poppins
+   // Los 4 estilos de texto de  Figma, todos con Poppins
    class AppText {
      static final titulo = GoogleFonts.poppins(
          fontSize: 34, fontWeight: FontWeight.bold, color: AppColors.text);
