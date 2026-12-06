@@ -1,0 +1,1416 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RITNOVA · Editor de niveles</title>
+<style>
+:root{--base:#171717;--surf:#2A2A2A;--panel:#202020;--pri:#FF8A1E;--sec:#FFD23F;--txt:#fff;--mut:#B3B3B3;--err:#FF4D4D}
+*{box-sizing:border-box}
+body{margin:0;background:var(--base);color:var(--txt);font:14px/1.4 "Segoe UI",system-ui,Arial,sans-serif}
+header{display:flex;align-items:baseline;gap:12px;padding:10px 16px;border-bottom:1px solid #333}
+header h1{margin:0;font-size:18px;color:var(--pri)}
+header span{color:var(--mut);font-size:12px}
+.barra{display:flex;flex-wrap:wrap;gap:10px 24px;padding:10px 16px;background:var(--panel);border-bottom:1px solid #333;align-items:flex-end}
+.grupo{display:flex;flex-direction:column;gap:4px}
+.grupo>.t{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+.fila{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+button,select,input[type=text],input[type=number]{font:inherit;color:var(--txt);background:var(--surf);border:1px solid #484848;border-radius:8px;padding:5px 10px}
+button{cursor:pointer}
+button:hover:not(:disabled){border-color:var(--pri)}
+button:disabled{opacity:.4;cursor:default}
+button.pri{background:var(--pri);border-color:var(--pri);color:#171717;font-weight:700}
+button.chico{padding:4px 8px;min-width:30px}
+input[type=number]{width:86px}
+input[type=text]{width:190px}
+input[type=file]{display:none}
+input[type=range]{accent-color:var(--pri)}
+label.chk{display:flex;gap:6px;align-items:center;cursor:pointer}
+.archivo{display:inline-block;background:var(--surf);border:1px solid #484848;border-radius:8px;padding:5px 10px;cursor:pointer}
+.archivo:hover{border-color:var(--pri)}
+main{padding:12px 16px}
+#contenedor{width:100%;background:#171717;border:1px solid #333;border-radius:10px;overflow:hidden}
+canvas{display:block}
+#lienzo{cursor:crosshair}
+#barraScroll{width:100%;margin:6px 0 0}
+.inferior{display:flex;flex-wrap:wrap;gap:16px;margin-top:12px;align-items:flex-start}
+.caja{background:var(--panel);border:1px solid #333;border-radius:10px;padding:12px}
+.caja h2{margin:0 0 8px;font-size:13px;color:var(--sec);text-transform:uppercase;letter-spacing:.05em}
+#info{min-width:300px;flex:1}
+#info div{margin:2px 0}
+#info .aviso{color:var(--sec)}
+#mensaje{margin-top:12px;padding:8px 12px;border-radius:8px;background:var(--panel);border:1px solid #333;color:var(--mut);min-height:36px}
+#mensaje.error{color:var(--err);border-color:var(--err)}
+#reloj{font-variant-numeric:tabular-nums;min-width:170px;color:var(--sec)}
+details{margin-top:12px}
+details summary{cursor:pointer;color:var(--sec)}
+details ul{margin:8px 0 0;padding-left:20px;color:var(--mut)}
+details li{margin:3px 0}
+kbd{background:#333;border-radius:4px;padding:1px 6px;font-size:12px}
+.pasos ol{margin:0;padding-left:20px;color:var(--mut)}
+.pasos li{margin:4px 0}
+code{background:#333;border-radius:4px;padding:1px 5px}
+textarea{width:100%;font:inherit;color:var(--txt);background:var(--surf);border:1px solid #484848;border-radius:8px;padding:6px 10px;resize:vertical}
+</style>
+</head>
+<body>
+<header>
+  <h1>RITNOVA · Editor de niveles</h1>
+  <span>Abre una canción, marca el ritmo con tu propio oído y descarga el nivel listo para la app.</span>
+</header>
+
+<div class="barra">
+  <div class="grupo">
+    <div class="t">1 · Archivos</div>
+    <div class="fila">
+      <label class="archivo">Abrir canción<input type="file" id="archivoAudio" accept="audio/*,.mp3,.wav,.ogg,.m4a"></label>
+      <label class="archivo">Abrir nivel (.json)<input type="file" id="archivoNivel" accept=".json,application/json"></label>
+    </div>
+  </div>
+  <div class="grupo">
+    <div class="t">Nombre del nivel</div>
+    <input type="text" id="nombre" placeholder="Ej.: Mi canción" maxlength="40">
+  </div>
+  <div class="grupo">
+    <div class="t">2 · Ritmo de la canción</div>
+    <div class="fila">
+      <span>BPM</span>
+      <button class="chico" data-campo="bpm" data-delta="-0.1" title="Bajar 0.1">−</button>
+      <input type="number" id="bpm" value="120" min="30" max="300" step="0.1">
+      <button class="chico" data-campo="bpm" data-delta="0.1" title="Subir 0.1">+</button>
+      <button id="btnTap" title="Toca esta tecla (T) al ritmo de la canción">Tap (T)</button>
+      <button id="btnDetectar" title="Intenta calcular el BPM automáticamente">Detectar BPM</button>
+    </div>
+  </div>
+  <div class="grupo">
+    <div class="t">Primer tiempo (s)</div>
+    <div class="fila">
+      <button class="chico" data-campo="offset" data-delta="-0.01">−</button>
+      <input type="number" id="offset" value="0" min="0" step="0.01">
+      <button class="chico" data-campo="offset" data-delta="0.01">+</button>
+      <button id="btnMarcar" title="Pausa justo en el primer golpe fuerte de la canción y pulsa aquí">Marcar aquí</button>
+    </div>
+  </div>
+  <div class="grupo">
+    <div class="t">Rejilla y ajuste</div>
+    <div class="fila">
+      <select id="div">
+        <option value="1">1 por tiempo</option>
+        <option value="2" selected>2 por tiempo (corcheas)</option>
+        <option value="3">3 por tiempo (tresillos)</option>
+        <option value="4">4 por tiempo</option>
+        <option value="6">6 por tiempo</option>
+        <option value="8">8 por tiempo</option>
+      </select>
+      <select id="ajuste" title="A qué se pegan las teclas al colocarlas">
+        <option value="rejilla" selected>Pegar a la rejilla</option>
+        <option value="graves">Pegar a golpes graves (bombo, bajo)</option>
+        <option value="medios">Pegar a golpes medios (voz, caja, guitarra)</option>
+        <option value="agudos">Pegar a golpes agudos (platillos)</option>
+        <option value="libre">Libre (sin ajuste)</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<div class="barra">
+  <div class="grupo">
+    <div class="t">3 · Reproducir</div>
+    <div class="fila">
+      <button id="btnInicio" class="chico" title="Ir al inicio (Inicio)">⏮</button>
+      <button id="btnPlay" class="pri" disabled>▶ Reproducir (Espacio)</button>
+      <span id="reloj">0:00.00</span>
+    </div>
+  </div>
+  <div class="grupo">
+    <div class="t">Velocidad</div>
+    <select id="rate">
+      <option value="0.5">0.5× (lento)</option>
+      <option value="0.75">0.75×</option>
+      <option value="1" selected>1× (normal)</option>
+    </select>
+  </div>
+  <div class="grupo">
+    <div class="t">Sonidos de ayuda</div>
+    <div class="fila">
+      <label class="chk"><input type="checkbox" id="ticks" checked> Sonar mis notas</label>
+      <label class="chk"><input type="checkbox" id="metronomo"> Metrónomo</label>
+    </div>
+  </div>
+  <div class="grupo">
+    <div class="t">Vista</div>
+    <div class="fila">
+      <span>Zoom</span>
+      <input type="range" id="zoom" min="20" max="500" value="120" style="width:120px">
+      <label class="chk"><input type="checkbox" id="seguir" checked> Seguir la canción</label>
+      <button id="btnFin" class="chico" title="Ir al final de la canción">Final ⏭</button>
+    </div>
+  </div>
+  <div class="grupo">
+    <div class="t">Grabar tocando</div>
+    <div class="fila">
+      <label class="chk"><input type="checkbox" id="grabarTeclado"> Teclas <kbd>D</kbd><kbd>F</kbd><kbd>J</kbd><kbd>K</kbd></label>
+      <span>Retraso</span>
+      <input type="number" id="retardo" value="0" min="0" max="300" step="5" style="width:70px"> <span>ms</span>
+    </div>
+  </div>
+  <div class="grupo">
+    <div class="t">Tecla nueva</div>
+    <div class="fila">
+      <select id="tipo" title="El tipo solo cambia el color; sirve para distinguir voz, instrumentos y coros">
+        <option value="0">Normal (amarillo/naranja)</option>
+        <option value="1">Voz (celeste)</option>
+        <option value="2">Instrumento (rosa)</option>
+        <option value="3">Coro (verde)</option>
+      </select>
+      <select id="ancho" title="Una tecla ancha cubre varios carriles y se toca en cualquiera de ellos">
+        <option value="1">1 carril</option>
+        <option value="2">2 carriles (ancha)</option>
+        <option value="3">3 carriles</option>
+        <option value="4">4 carriles</option>
+      </select>
+    </div>
+  </div>
+  <div class="grupo">
+    <div class="t">Edición</div>
+    <div class="fila">
+      <button id="btnDeshacer">↶ Deshacer</button>
+      <button id="btnBorrar">Borrar todo</button>
+    </div>
+  </div>
+</div>
+
+<main>
+  <div id="contenedor"><canvas id="lienzo"></canvas></div>
+  <input type="range" id="barraScroll" min="0" max="100" step="0.01" value="0">
+
+  <div class="inferior">
+    <div class="caja">
+      <h2>Vista previa (así se verá en el juego)</h2>
+      <canvas id="vista" width="460" height="200"></canvas>
+      <div class="fila" style="margin-top:6px"><span>Velocidad del juego</span>
+        <input type="number" id="velVista" value="10" min="1" max="20" step="0.5" style="width:70px">
+        <span style="color:var(--mut)">(la misma de OPCIONES)</span></div>
+    </div>
+    <div class="caja" style="min-width:290px;max-width:380px">
+      <h2>Letra y secciones</h2>
+      <textarea id="letra" rows="3" placeholder="Letra por sílabas: es-to es u-na can-ción&#10;Pon un punto (.) para saltar una tecla"></textarea>
+      <div class="fila" style="margin-top:6px">
+        <button id="btnLetra">Asignar a las teclas desde el cursor</button>
+        <button id="btnQuitarTextos">Quitar textos</button>
+      </div>
+      <div class="fila" style="margin-top:8px">
+        <button id="btnMarcador">Marcador de sección aquí (M)</button>
+      </div>
+    </div>
+    <div class="caja" id="info"></div>
+    <div class="caja pasos" style="flex:1;min-width:300px">
+      <h2>4 · Pasar el nivel a la app</h2>
+      <div class="fila" style="margin-bottom:8px">
+        <label class="chk" style="margin-right:8px">Dificultad
+          <select id="dificultad">
+            <option value="auto" selected>Automática</option>
+            <option value="1">1 ★</option><option value="2">2 ★</option><option value="3">3 ★</option>
+            <option value="4">4 ★</option><option value="5">5 ★</option>
+          </select>
+        </label>
+        <button id="btnDescargar" class="pri" disabled>⬇ Descargar nivel (.json)</button>
+      </div>
+      <ol>
+        <li>Copia el archivo <code>.json</code> a <code>assets/niveles/</code> de tu proyecto.</li>
+        <li>Copia la canción a <code>assets/audio/</code> con el nombre exacto que aparece en "Audio del nivel".</li>
+        <li>Reinicia la app (<code>q</code> y <code>flutter run</code>). El nivel aparece solo en NIVELES.</li>
+      </ol>
+    </div>
+  </div>
+
+  <div id="mensaje">Abre una canción para empezar.</div>
+
+  <details>
+    <summary>Cómo se usa (clic para abrir)</summary>
+    <ul>
+      <li><b>Clic</b> en un carril: pone una tecla. <b>Arrastra</b> hacia la derecha: tecla larga. <b>Clic derecho</b> sobre una tecla (o <kbd>Supr</kbd> con el ratón encima): la borra. <b>Mayús + clic</b> sobre una tecla: le pone el tipo elegido. <b>Doble clic</b>: le escribes una sílaba o palabra.</li>
+      <li><b>Cómo se diseña un nivel:</b> escucha la canción y decide qué sigue cada carril. Por ejemplo: la <b>voz</b> es una tecla por sílaba (tipo Voz), las vocales largas son teclas largas, los <b>acordes y coros</b> son teclas largas anchas (tipo Coro) que se sostienen con una mano mientras la otra toca la melodía, y los <b>golpes de batería</b> son teclas anchas de tipo Instrumento.</li>
+      <li><b>La onda en tres bandas:</b> graves (bombo, bajo), medios (voz, caja, guitarra) y agudos (platillos). Elige en "Rejilla y ajuste" a qué golpes quieres pegar las teclas y verás una marca blanca en cada golpe detectado.</li>
+      <li><b>Letra:</b> escribe la letra por sílabas, pon el cursor donde empieza y pulsa "Asignar". Cada tecla (o acorde) recibe una sílaba, en orden.</li>
+      <li><b>Marcadores:</b> pulsa <kbd>M</kbd> para marcar Intro, Verso, Coro... Te sirven para ubicarte y repartir el trabajo por secciones.</li>
+      <li><b>Clic</b> en la onda o en la regla de arriba: salta a ese momento. <kbd>Espacio</kbd> reproduce o pausa. <kbd>←</kbd>/<kbd>→</kbd> saltan 1 s (con <kbd>Mayús</kbd>, 5 s). <kbd>Ctrl</kbd>+<kbd>Z</kbd> deshace. Rueda del ratón: desplaza. <kbd>Ctrl</kbd>+rueda: zoom.</li>
+      <li><b>Encontrar el BPM:</b> pulsa "Detectar BPM", o reproduce y toca <kbd>T</kbd> siguiendo el bombo. Compruébalo: las líneas gruesas de la rejilla deben caer sobre los golpes fuertes <b>al principio y al final</b> de la canción (botón "Final"). Si se van corriendo, ajusta el BPM de 0.1 en 0.1. <b>Primer tiempo:</b> pausa en el primer golpe fuerte y pulsa "Marcar aquí".</li>
+      <li><b>Marcar tocando:</b> pon la velocidad en 0.5×, activa "Grabar tocando" y pulsa <kbd>D</kbd> <kbd>F</kbd> <kbd>J</kbd> <kbd>K</kbd> mientras suena. Luego corrige con el ratón y escucha tus notas con "Sonar mis notas".</li>
+      <li>Si tu canción no tiene tempo constante, usa "Pegar a golpes" o "Libre" en lugar de la rejilla.</li>
+      <li>Tu trabajo se guarda solo en este navegador. Descarga el <code>.json</code> para no perderlo; con "Abrir nivel" lo retomas.</li>
+    </ul>
+  </details>
+</main>
+
+<script>
+(() => {
+'use strict';
+const $ = (id) => document.getElementById(id);
+
+// ---------- Constantes ----------
+const COLORES = ['#FFD23F', '#FF8A1E', '#FFD23F', '#FF8A1E']; // igual que en el juego
+const TIPOS = [
+  { nombre: 'Normal', color: null },
+  { nombre: 'Voz', color: '#4DD6FF' },
+  { nombre: 'Instrumento', color: '#FF5FA2' },
+  { nombre: 'Coro', color: '#5BE08A' },
+];
+const BANDAS = [
+  { id: 'graves', nombre: 'graves', color: 'rgba(255,138,30,0.85)' },
+  { id: 'medios', nombre: 'medios', color: 'rgba(255,210,63,0.85)' },
+  { id: 'agudos', nombre: 'agudos', color: 'rgba(77,214,255,0.85)' },
+];
+const LETRAS = ['D', 'F', 'J', 'K'];
+const TECLAS = { d: 0, f: 1, j: 2, k: 3, '1': 0, '2': 1, '3': 2, '4': 3 };
+const X0 = 46, ALTO_ONDA = 110, ALTO_REGLA = 28, ALTO_CARRIL = 56;
+const Y_CARRILES = ALTO_ONDA + ALTO_REGLA;
+const ALTO_TOTAL = Y_CARRILES + ALTO_CARRIL * 4;
+const MIN_LARGA = 0.2; // segundos mínimos para que una tecla sea larga
+
+// ---------- Estado ----------
+const S = {
+  buffer: null, archivo: '', picos: null, picoMax: 1, binSec: 0.005,
+  nombre: '', bpm: 120, offset: 0, div: 2, ajuste: 'rejilla', tipo: 0, ancho: 1,
+  marcadores: [], bandas: null, bandasMax: null, golpes: null, binSecBandas: 0.005,
+  notas: [],
+  zoom: 120, scroll: 0, pos: 0, rate: 1,
+  playing: false, metronomo: false, ticks: true, seguir: true,
+  grabarTeclado: false, retardoMs: 0,
+  dificultad: 'auto', velVista: 10,
+  hover: null, arrastre: null, abajo: {}, deshacer: [],
+  W: 1000,
+};
+
+const r4 = (x) => Math.round(x * 10000) / 10000;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+function mmss(t) {
+  const m = Math.floor(t / 60), s = t - m * 60;
+  return m + ':' + (s < 10 ? '0' : '') + s.toFixed(2);
+}
+function sinAcentos(s) { return s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+function idSeguro(txt) {
+  return sinAcentos(txt).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'nivel';
+}
+function audioSeguro(nombre) {
+  const m = nombre.match(/^(.*?)(\.[^.]+)?$/);
+  const base = sinAcentos(m[1]).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'cancion';
+  const ext = (m[2] || '').toLowerCase().replace(/[^a-z0-9.]/g, '');
+  return base + ext;
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+function mensaje(txt, error) {
+  const m = $('mensaje');
+  m.textContent = txt;
+  m.className = error ? 'error' : '';
+}
+
+// ---------- Tiempo y rejilla ----------
+function colorNota(n) { return n.k > 0 && TIPOS[n.k] ? TIPOS[n.k].color : COLORES[n.c]; }
+const tAx = (t) => X0 + (t - S.scroll) * S.zoom;
+const xAt = (x) => S.scroll + (x - X0) / S.zoom;
+function duracion() {
+  if (S.buffer) return S.buffer.duration;
+  let fin = 0;
+  for (const n of S.notas) fin = Math.max(fin, n.t + n.d);
+  return Math.max(60, fin + 10);
+}
+function snapRejilla(t) {
+  const paso = 60 / S.bpm / S.div;
+  const k = Math.round((t - S.offset) / paso);
+  return r4(Math.max(0, S.offset + k * paso));
+}
+function golpeCercano(t, banda) {
+  const a = S.golpes && S.golpes[banda];
+  if (!a || !a.length) return null;
+  let lo = 0, hi = a.length - 1;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] < t) lo = m + 1; else hi = m; }
+  let mejor = a[lo];
+  if (lo > 0 && Math.abs(a[lo - 1] - t) < Math.abs(mejor - t)) mejor = a[lo - 1];
+  return Math.abs(mejor - t) <= 0.09 ? mejor : null;
+}
+function snapT(t) {
+  t = Math.max(0, t);
+  if (S.ajuste === 'libre') return r4(Math.round(t * 200) / 200); // a 5 ms
+  if (S.ajuste !== 'rejilla') {
+    const g = golpeCercano(t, S.ajuste);
+    if (g !== null) return g;
+  }
+  return snapRejilla(t);
+}
+
+// ---------- Notas ----------
+function ordenar() { S.notas.sort((a, b) => a.t - b.t || a.c - b.c); }
+function choca(t, c, d, w, ignorar) {
+  for (const n of S.notas) {
+    if (n === ignorar) continue;
+    if (c >= n.c + n.w || c + w <= n.c) continue; // carriles distintos
+    if (t < n.t + n.d + 0.03 && t + d > n.t - 0.03) return n;
+  }
+  return null;
+}
+function guardarDeshacer() {
+  S.deshacer.push(JSON.stringify(S.notas));
+  if (S.deshacer.length > 80) S.deshacer.shift();
+}
+function cambio() {
+  reiniciarSonidos(posicionActual());
+  actualizarInfo();
+  guardarLocal();
+}
+function agregarNota(t, c, d, k, w) {
+  t = r4(Math.max(0, t));
+  d = r4(Math.max(0, d || 0));
+  k = k || 0;
+  w = clamp(w || 1, 1, 4);
+  c = clamp(c, 0, 4 - w);
+  if (choca(t, c, d, w, null)) return null;
+  guardarDeshacer();
+  const n = { t, c, d, k, w };
+  S.notas.push(n);
+  ordenar();
+  cambio();
+  return n;
+}
+function borrarNota(n) {
+  const i = S.notas.indexOf(n);
+  if (i < 0) return;
+  guardarDeshacer();
+  S.notas.splice(i, 1);
+  cambio();
+}
+function deshacer() {
+  if (!S.deshacer.length) { mensaje('No hay nada que deshacer.'); return; }
+  S.notas = JSON.parse(S.deshacer.pop());
+  cambio();
+}
+function notaEn(x, c) {
+  for (const n of S.notas) {
+    if (c < n.c || c >= n.c + n.w) continue;
+    const x0 = tAx(n.t), x1 = tAx(n.t + n.d);
+    if (x >= x0 - 8 && x <= Math.max(x1, x0) + 8) return n;
+  }
+  return null;
+}
+
+// ---------- Estadísticas ----------
+function stats() {
+  const n = S.notas.length;
+  if (!n) return { n: 0, largas: 0, dur: 0, dens: 0, est: 1 };
+  let fin = 0, largas = 0;
+  for (const x of S.notas) { fin = Math.max(fin, x.t + x.d); if (x.d > 0) largas++; }
+  const dur = Math.max(5, fin - S.notas[0].t);
+  const dens = n / dur;
+  const est = dens < 1.0 ? 1 : dens < 1.6 ? 2 : dens < 2.2 ? 3 : dens < 3.0 ? 4 : 5;
+  return { n, largas, dur, dens, est };
+}
+function nombreFinal() {
+  return S.nombre.trim() || (S.archivo ? S.archivo.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ') : 'Nivel');
+}
+function actualizarInfo() {
+  const st = stats();
+  const estrellas = '★'.repeat(st.est) + '☆'.repeat(5 - st.est);
+  const id = idSeguro(nombreFinal());
+  const audio = S.archivo ? audioSeguro(S.archivo) : '(abre una canción)';
+  let html = '<h2>Resumen del nivel</h2>';
+  html += '<div>Notas: <b>' + st.n + '</b> (' + st.largas + ' largas)</div>';
+  html += '<div>Duración con notas: <b>' + st.dur.toFixed(1) + ' s</b> · Densidad: <b>' + st.dens.toFixed(2) + ' notas/s</b></div>';
+  html += '<div>Dificultad estimada: <b style="color:var(--sec)">' + estrellas + '</b></div>';
+  html += '<div>Archivo del nivel: <code>' + esc(id) + '.json</code></div>';
+  html += '<div>Audio del nivel: <code>' + esc(audio) + '</code></div>';
+  if (S.archivo && audioSeguro(S.archivo) !== S.archivo) {
+    html += '<div class="aviso">⚠ Renombra tu canción a ese nombre exacto antes de copiarla a assets/audio/ (sin espacios ni acentos).</div>';
+  }
+  $('info').innerHTML = html;
+  $('btnDescargar').disabled = st.n === 0;
+}
+
+// ---------- Guardado local y archivos ----------
+function notaAArray(n) {
+  const base = [r4(n.t), n.c, r4(n.d)];
+  if (!(n.k > 0 || n.w > 1 || n.l)) return '[' + base.join(', ') + ']';
+  let txt = '[' + base.concat([n.k, n.w]).join(', ');
+  if (n.l) txt += ', ' + JSON.stringify(n.l);
+  return txt + ']';
+}
+function jsonNivel() {
+  const st = stats();
+  const dif = S.dificultad === 'auto' ? st.est : parseInt(S.dificultad, 10);
+  const nombre = nombreFinal();
+  const id = idSeguro(nombre);
+  const audio = S.archivo ? audioSeguro(S.archivo) : 'cancion.mp3';
+  const lineas = S.notas.map((n) => '    ' + notaAArray(n));
+  const marcas = S.marcadores.map((m) => '[' + r4(m.t) + ', ' + JSON.stringify(m.l) + ']');
+  return '{\n' +
+    '  "id": ' + JSON.stringify(id) + ',\n' +
+    '  "nombre": ' + JSON.stringify(nombre) + ',\n' +
+    '  "audio": ' + JSON.stringify(audio) + ',\n' +
+    '  "bpm": ' + Number(S.bpm.toFixed(2)) + ',\n' +
+    '  "dificultad": ' + dif + ',\n' +
+    '  "notas": [\n' + lineas.join(',\n') + '\n  ],\n' +
+    '  "editor": { "offset": ' + r4(S.offset) + ', "rejilla": ' + S.div + ', "marcadores": [' + marcas.join(', ') + '] }\n' +
+    '}\n';
+}
+function sincronizarUI() {
+  $('nombre').value = S.nombre;
+  $('bpm').value = Number(S.bpm.toFixed(2));
+  $('offset').value = Number(S.offset.toFixed(3));
+  $('div').value = String(S.div);
+  $('ajuste').value = S.ajuste;
+  $('tipo').value = String(S.tipo);
+  $('ancho').value = String(S.ancho);
+  $('dificultad').value = S.dificultad;
+}
+function importarNivel(texto) {
+  const d = JSON.parse(texto);
+  if (!Array.isArray(d.notas)) throw new Error('el archivo no tiene la lista "notas"');
+  S.nombre = d.nombre || '';
+  S.bpm = clamp(Number(d.bpm) || 120, 30, 300);
+  const ed = d.editor || {};
+  S.offset = ed.offset != null ? Math.max(0, Number(ed.offset)) : (d.notas.length ? Number(d.notas[0][0]) : 0);
+  S.div = [1, 2, 3, 4, 6, 8].includes(ed.rejilla) ? ed.rejilla : 2;
+  S.notas = d.notas.map((n) => {
+    const w = clamp(Math.round(Number(n[4]) || 1), 1, 4);
+    const nota = {
+      t: r4(Number(n[0])),
+      c: clamp(Math.round(Number(n[1])), 0, 4 - w),
+      d: r4(Number(n[2]) || 0),
+      k: clamp(Math.round(Number(n[3]) || 0), 0, 3),
+      w,
+    };
+    if (typeof n[5] === 'string' && n[5]) nota.l = n[5];
+    return nota;
+  });
+  S.marcadores = (ed.marcadores || []).map((m) => ({ t: r4(Number(m[0])), l: String(m[1]) }));
+  ordenar();
+  S.deshacer = [];
+  S.dificultad = 'auto';
+  sincronizarUI();
+  cambio();
+  return d;
+}
+function claveLocal() { return 'ritnova-editor:' + (S.archivo || 'sin-audio'); }
+function guardarLocal() {
+  try { localStorage.setItem(claveLocal(), jsonNivel()); } catch (e) { /* sin almacenamiento */ }
+}
+function recuperarLocal() {
+  let guardado = null;
+  try { guardado = localStorage.getItem(claveLocal()); } catch (e) { return; }
+  if (!guardado || S.notas.length) return;
+  try {
+    if (JSON.parse(guardado).notas.length && confirm('Encontré un trabajo guardado de esta canción. ¿Quieres recuperarlo?')) {
+      importarNivel(guardado);
+    }
+  } catch (e) { /* ignorar */ }
+}
+function descargarNivel() {
+  if (!S.notas.length) { mensaje('Primero pon al menos una tecla.', true); return; }
+  const id = idSeguro(nombreFinal());
+  const blob = new Blob([jsonNivel()], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = id + '.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  const audio = S.archivo ? audioSeguro(S.archivo) : 'cancion.mp3';
+  mensaje('Descargado ' + id + '.json. Cópialo a assets/niveles/ y copia la canción a assets/audio/ con el nombre "' + audio + '".');
+}
+
+// ---------- Audio ----------
+let ctx = null, fuente = null, ganancia = null;
+let inicioCtx = 0, inicioPos = 0, sigNota = 0, sigPulso = 0;
+
+function crearCtx() {
+  if (ctx) return;
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  ganancia = ctx.createGain();
+  ganancia.connect(ctx.destination);
+  window.__ctx = ctx;
+}
+function posicionActual() {
+  if (S.playing && ctx) {
+    const p = inicioPos + Math.max(0, ctx.currentTime - inicioCtx) * S.rate;
+    return Math.min(p, S.buffer ? S.buffer.duration : p);
+  }
+  return S.pos;
+}
+function actualizarBotonPlay() {
+  $('btnPlay').textContent = S.playing ? '⏸ Pausar (Espacio)' : '▶ Reproducir (Espacio)';
+}
+function reproducir() {
+  if (!S.buffer || S.playing) return;
+  crearCtx();
+  if (ctx.state === 'suspended') ctx.resume();
+  if (S.pos >= S.buffer.duration - 0.05) S.pos = 0;
+  const f = ctx.createBufferSource();
+  f.buffer = S.buffer;
+  f.playbackRate.value = S.rate;
+  f.connect(ganancia);
+  f.onended = () => { if (fuente === f && S.playing) pausar(); };
+  fuente = f;
+  inicioCtx = ctx.currentTime + 0.03;
+  inicioPos = S.pos;
+  f.start(inicioCtx, S.pos);
+  S.playing = true;
+  reiniciarSonidos(S.pos);
+  actualizarBotonPlay();
+}
+function pausar() {
+  if (!S.playing) return;
+  S.pos = posicionActual();
+  S.playing = false;
+  const f = fuente;
+  fuente = null;
+  try { f.stop(); } catch (e) { /* ya terminó */ }
+  for (const k of Object.keys(S.abajo)) delete S.abajo[k];
+  actualizarBotonPlay();
+}
+function alternarPlay() { if (S.playing) pausar(); else reproducir(); }
+function asegurarVisible(t) {
+  const x = tAx(t);
+  if (x < X0 || x > S.W - 20) {
+    S.scroll = Math.max(0, t - (S.W * 0.25 - X0) / S.zoom);
+    sincronizarScroll();
+  }
+}
+function ir(t) {
+  t = clamp(t, 0, duracion());
+  const sonaba = S.playing;
+  if (sonaba) pausar();
+  S.pos = t;
+  if (sonaba) reproducir();
+  asegurarVisible(t);
+}
+function clic(cuando, freq, vol, dur) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = 'square';
+  o.frequency.value = freq;
+  g.gain.setValueAtTime(vol * 0.25, cuando);
+  g.gain.exponentialRampToValueAtTime(0.0001, cuando + dur);
+  o.connect(g);
+  g.connect(ctx.destination);
+  o.start(cuando);
+  o.stop(cuando + dur + 0.01);
+}
+function reiniciarSonidos(pos) {
+  sigNota = 0;
+  while (sigNota < S.notas.length && S.notas[sigNota].t < pos - 0.001) sigNota++;
+  sigPulso = Math.ceil((pos - S.offset) / (60 / S.bpm) - 1e-9);
+}
+function programarSonidos(pos) {
+  if (!ctx) return;
+  const limite = pos + 0.15 * S.rate;
+  const ahora = ctx.currentTime;
+  if (S.ticks) {
+    while (sigNota < S.notas.length && S.notas[sigNota].t <= limite) {
+      const n = S.notas[sigNota++];
+      const cuando = inicioCtx + (n.t - inicioPos) / S.rate;
+      if (cuando > ahora - 0.02) clic(Math.max(cuando, ahora), 1500, 0.5, 0.05);
+    }
+  }
+  if (S.metronomo) {
+    const periodo = 60 / S.bpm;
+    for (;;) {
+      const tp = S.offset + sigPulso * periodo;
+      if (tp > limite) break;
+      if (tp >= 0) {
+        const cuando = inicioCtx + (tp - inicioPos) / S.rate;
+        const acento = ((sigPulso % 4) + 4) % 4 === 0;
+        if (cuando > ahora - 0.02) clic(Math.max(cuando, ahora), acento ? 1200 : 800, 0.45, 0.04);
+      }
+      sigPulso++;
+    }
+  }
+}
+
+// ---------- Onda ----------
+function calcularPicos(buf) {
+  const sr = buf.sampleRate;
+  const paso = Math.max(1, Math.floor(sr * 0.005));
+  const n = Math.ceil(buf.length / paso);
+  const picos = new Float32Array(n);
+  for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+    const d = buf.getChannelData(ch);
+    for (let i = 0; i < n; i++) {
+      let m = 0;
+      const a = i * paso, b = Math.min(buf.length, a + paso);
+      for (let j = a; j < b; j++) { const v = d[j] < 0 ? -d[j] : d[j]; if (v > m) m = v; }
+      if (m > picos[i]) picos[i] = m;
+    }
+  }
+  let max = 0.0001;
+  for (let i = 0; i < n; i++) if (picos[i] > max) max = picos[i];
+  S.picos = picos;
+  S.picoMax = max;
+  S.binSec = paso / sr;
+}
+
+// ---------- Análisis por bandas (graves, medios, agudos) ----------
+function coefBiquad(tipo, f0, sr, Q) {
+  const w0 = 2 * Math.PI * f0 / sr, cosw = Math.cos(w0), alfa = Math.sin(w0) / (2 * Q);
+  let b0, b1, b2;
+  if (tipo === 'lp') { b0 = (1 - cosw) / 2; b1 = 1 - cosw; b2 = (1 - cosw) / 2; }
+  else { b0 = (1 + cosw) / 2; b1 = -(1 + cosw); b2 = (1 + cosw) / 2; }
+  const a0 = 1 + alfa;
+  return { b0: b0 / a0, b1: b1 / a0, b2: b2 / a0, a1: (-2 * cosw) / a0, a2: (1 - alfa) / a0 };
+}
+function aplicarBiquad(x, c) {
+  const n = x.length, y = new Float32Array(n);
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  for (let i = 0; i < n; i++) {
+    const xi = x[i];
+    const yi = c.b0 * xi + c.b1 * x1 + c.b2 * x2 - c.a1 * y1 - c.a2 * y2;
+    y[i] = yi; x2 = x1; x1 = xi; y2 = y1; y1 = yi;
+  }
+  return y;
+}
+function rmsPorBins(x, paso) {
+  const n = Math.ceil(x.length / paso), r = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let s = 0;
+    const a = i * paso, b = Math.min(x.length, a + paso);
+    for (let j = a; j < b; j++) s += x[j] * x[j];
+    r[i] = Math.sqrt(s / Math.max(1, b - a));
+  }
+  return r;
+}
+// Un "golpe" es un aumento brusco de volumen en la banda
+function detectarGolpes(rms, binSec) {
+  const n = rms.length, flujo = new Float32Array(n), out = [];
+  let maxF = 0;
+  for (let i = 1; i < n; i++) {
+    let m = 0, c = 0;
+    for (let j = Math.max(0, i - 8); j < i; j++) { m += rms[j]; c++; }
+    flujo[i] = rms[i] - m / c;
+    if (flujo[i] > maxF) maxF = flujo[i];
+  }
+  const umbral = Math.max(0.18 * maxF, 1e-5);
+  for (let i = 2; i < n - 2; i++) {
+    if (flujo[i] > umbral && flujo[i] >= flujo[i - 1] && flujo[i] >= flujo[i + 1]) {
+      const t = r4(i * binSec);
+      if (!out.length || t - out[out.length - 1] > 0.06) out.push(t);
+    }
+  }
+  return out;
+}
+function analizarBandas(buf) {
+  const sr = buf.sampleRate, n = buf.length, nc = buf.numberOfChannels;
+  const mono = new Float32Array(n);
+  for (let c = 0; c < nc; c++) {
+    const d = buf.getChannelData(c);
+    for (let i = 0; i < n; i++) mono[i] += d[i] / nc;
+  }
+  const paso = Math.max(1, Math.floor(sr * 0.005));
+  const lp = (f) => coefBiquad('lp', f, sr, 0.707), hp = (f) => coefBiquad('hp', f, sr, 0.707);
+  const graves = aplicarBiquad(aplicarBiquad(mono, lp(180)), lp(180));
+  const medios = aplicarBiquad(aplicarBiquad(mono, hp(350)), lp(3500));
+  const agudos = aplicarBiquad(aplicarBiquad(mono, hp(6000)), hp(6000));
+  const bandas = { graves: rmsPorBins(graves, paso), medios: rmsPorBins(medios, paso), agudos: rmsPorBins(agudos, paso) };
+  const binSec = paso / sr, golpes = {}, max = {};
+  for (const k of Object.keys(bandas)) {
+    let m = 0.0001;
+    for (const v of bandas[k]) if (v > m) m = v;
+    max[k] = m;
+    golpes[k] = detectarGolpes(bandas[k], binSec);
+  }
+  S.bandas = bandas; S.bandasMax = max; S.golpes = golpes; S.binSecBandas = binSec;
+}
+
+// ---------- Detección de BPM (aproximada) ----------
+function detectarBPM(buf) {
+  const sr = buf.sampleRate, ch = buf.getChannelData(0);
+  const hop = 512;
+  const total = Math.min(ch.length, Math.floor(100 * sr)); // analiza hasta 100 s
+  const n = Math.floor(total / hop);
+  if (n < 200) return null;
+  const energia = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let s = 0;
+    const a = i * hop;
+    for (let j = 0; j < hop; j++) { const v = ch[a + j]; s += v * v; }
+    energia[i] = Math.sqrt(s / hop);
+  }
+  const onset = new Float32Array(n);
+  let prev = Math.log(1 + 60 * energia[0]), medio = 0;
+  for (let i = 1; i < n; i++) {
+    const v = Math.log(1 + 60 * energia[i]);
+    onset[i] = Math.max(0, v - prev);
+    prev = v;
+    medio += onset[i];
+  }
+  medio /= n;
+  for (let i = 0; i < n; i++) onset[i] = Math.max(0, onset[i] - medio);
+  const hopSec = hop / sr;
+  const corr = (lag) => {
+    const L = Math.floor(lag), f = lag - L;
+    let r = 0;
+    for (let i = 0; i + L + 1 < n; i++) {
+      const o = onset[i];
+      if (o === 0) continue;
+      r += o * (onset[i + L] * (1 - f) + onset[i + L + 1] * f);
+    }
+    return r / Math.max(1, n - L);
+  };
+  let mejor = -1, mejorBpm = 120;
+  for (let k = 0; k <= 1200; k++) {
+    const bpm = 70 + k * 0.1;
+    const lag = 60 / bpm / hopSec;
+    const prior = Math.exp(-0.5 * Math.pow(Math.log2(bpm / 120) / 0.7, 2));
+    const puntaje = (corr(lag) + 0.5 * corr(2 * lag) + 0.25 * corr(4 * lag)) * prior;
+    if (puntaje > mejor) { mejor = puntaje; mejorBpm = bpm; }
+  }
+  // primer golpe: primer cuadro con energía alta dentro de los primeros 30 s
+  const lim = Math.min(n, Math.floor(30 / hopSec));
+  let maxE = 0;
+  for (let i = 0; i < lim; i++) if (energia[i] > maxE) maxE = energia[i];
+  let primerGolpe = null;
+  for (let i = 0; i < lim; i++) if (energia[i] > 0.35 * maxE) { primerGolpe = r4(i * hopSec); break; }
+  return { bpm: Math.round(mejorBpm * 10) / 10, primerGolpe };
+}
+
+let taps = [];
+function tapTempo() {
+  const ahora = performance.now();
+  if (taps.length && ahora - taps[taps.length - 1] > 2000) taps = [];
+  taps.push(ahora);
+  if (taps.length > 9) taps.shift();
+  if (taps.length >= 4) {
+    let suma = 0;
+    for (let i = 1; i < taps.length; i++) suma += taps[i] - taps[i - 1];
+    S.bpm = clamp(Math.round(60000 / (suma / (taps.length - 1)) * 10) / 10, 30, 300);
+    sincronizarUI();
+    cambio();
+    mensaje('BPM por tap: ' + S.bpm + '. Sigue tocando para afinarlo.');
+  } else {
+    mensaje('Toca ' + (4 - taps.length) + ' vez/veces más al ritmo del bombo…');
+  }
+}
+
+// ---------- Carga de audio ----------
+function cargarBuffer(buf, nombre) {
+  pausar();
+  S.buffer = buf;
+  S.archivo = nombre || 'cancion.mp3';
+  S.pos = 0;
+  S.scroll = 0;
+  S.bandas = null;
+  S.golpes = null;
+  calcularPicos(buf);
+  if (!S.nombre) S.nombre = S.archivo.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+  sincronizarUI();
+  recuperarLocal();
+  $('btnPlay').disabled = false;
+  $('barraScroll').max = String(buf.duration);
+  actualizarInfo();
+  mensaje('Canción cargada (' + mmss(buf.duration) + '). Analizando graves, medios y agudos…');
+  setTimeout(() => {
+    if (S.buffer !== buf) return;
+    try {
+      analizarBandas(buf);
+      mensaje('Canción lista (' + mmss(buf.duration) + '). Detecta el BPM o tócalo con T. Después elige a qué golpes se pegan tus teclas.');
+    } catch (err) {
+      mensaje('Canción cargada, pero no pude separar graves, medios y agudos (' + err.message + ').', true);
+    }
+  }, 30);
+}
+
+// ---------- Dibujo: línea de tiempo ----------
+const lienzo = $('lienzo'), g = lienzo.getContext('2d');
+const vista = $('vista'), gv = vista.getContext('2d');
+
+function ajustarLienzo() {
+  const ancho = Math.max(300, $('contenedor').clientWidth || 1000);
+  const dpr = window.devicePixelRatio || 1;
+  S.W = ancho;
+  lienzo.width = Math.round(ancho * dpr);
+  lienzo.height = Math.round(ALTO_TOTAL * dpr);
+  lienzo.style.width = ancho + 'px';
+  lienzo.style.height = ALTO_TOTAL + 'px';
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const dv = window.devicePixelRatio || 1;
+  vista.width = Math.round(460 * dv);
+  vista.height = Math.round(200 * dv);
+  vista.style.width = '460px';
+  vista.style.height = '200px';
+  gv.setTransform(dv, 0, 0, dv, 0, 0);
+}
+function rr(c, x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r);
+  c.lineTo(x + w, y + h - r); c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  c.lineTo(x + r, y + h); c.quadraticCurveTo(x, y + h, x, y + h - r);
+  c.lineTo(x, y + r); c.quadraticCurveTo(x, y, x + r, y);
+  c.closePath();
+}
+function dibujarBandas(W) {
+  const alto = 34;
+  BANDAS.forEach((b, idx) => {
+    const y0 = 4 + idx * (alto + 2), cy = y0 + alto / 2, mitad = alto / 2 - 1;
+    g.fillStyle = 'rgba(255,255,255,0.04)';
+    g.fillRect(X0, y0, W - X0, alto);
+    const rms = S.bandas[b.id], max = S.bandasMax[b.id], bin = S.binSecBandas;
+    g.fillStyle = b.color;
+    for (let x = X0; x < W; x++) {
+      const t0 = xAt(x), t1 = xAt(x + 1);
+      if (t1 < 0 || t0 > S.buffer.duration) continue;
+      const i0 = Math.floor(Math.max(0, t0) / bin);
+      const i1 = Math.min(Math.floor(Math.max(0, t1) / bin), rms.length - 1);
+      if (i0 > i1) continue;
+      let m = 0;
+      for (let i = i0; i <= i1; i++) if (rms[i] > m) m = rms[i];
+      const a = Math.sqrt(m / max) * mitad;
+      g.fillRect(x, cy - a, 1, Math.max(1, a * 2));
+    }
+    g.fillStyle = 'rgba(255,255,255,0.45)';
+    g.font = '10px "Segoe UI", Arial, sans-serif';
+    g.textAlign = 'left';
+    g.fillText(b.nombre, X0 + 4, y0 + 10);
+    // marcas blancas: golpes detectados en la banda elegida
+    if (S.ajuste === b.id && S.golpes) {
+      g.fillStyle = '#ffffff';
+      for (const t of S.golpes[b.id]) {
+        const x = tAx(t);
+        if (x < X0) continue;
+        if (x > W) break;
+        g.fillRect(x - 1, y0 + alto - 8, 2, 8);
+      }
+    }
+  });
+}
+function dibujarOnda(W) {
+  const cy = ALTO_ONDA / 2, mitad = ALTO_ONDA / 2 - 6;
+  g.fillStyle = '#1b1b1b';
+  g.fillRect(X0, 0, W - X0, ALTO_ONDA);
+  if (S.bandas) { dibujarBandas(W); return; }
+  if (!S.picos) {
+    g.fillStyle = '#777'; g.font = '13px "Segoe UI", Arial, sans-serif'; g.textAlign = 'center';
+    g.fillText('Abre una canción para ver su onda', (W + X0) / 2, cy + 4);
+    g.textAlign = 'left';
+    return;
+  }
+  g.fillStyle = 'rgba(255,138,30,0.75)';
+  for (let x = X0; x < W; x++) {
+    const t0 = xAt(x), t1 = xAt(x + 1);
+    if (t1 < 0 || t0 > S.buffer.duration) continue;
+    const i0 = Math.floor(Math.max(0, t0) / S.binSec);
+    const i1 = Math.min(Math.floor(Math.max(0, t1) / S.binSec), S.picos.length - 1);
+    if (i0 > i1) continue;
+    let m = 0;
+    for (let i = i0; i <= i1; i++) if (S.picos[i] > m) m = S.picos[i];
+    const a = Math.sqrt(m / S.picoMax) * mitad;
+    g.fillRect(x, cy - a, 1, Math.max(1, a * 2));
+  }
+}
+function dibujarMarcadores(W) {
+  g.font = 'bold 10px "Segoe UI", Arial, sans-serif';
+  g.textAlign = 'left';
+  for (const m of S.marcadores) {
+    const x = tAx(m.t);
+    if (x < X0 || x > W) continue;
+    g.strokeStyle = 'rgba(77,214,255,0.7)';
+    g.lineWidth = 1;
+    g.beginPath(); g.moveTo(x, ALTO_ONDA); g.lineTo(x, ALTO_TOTAL); g.stroke();
+    const ancho = g.measureText(m.l).width + 10;
+    g.fillStyle = '#4DD6FF';
+    rr(g, x, ALTO_ONDA + 2, ancho, 13, 4);
+    g.fill();
+    g.fillStyle = '#171717';
+    g.fillText(m.l, x + 5, ALTO_ONDA + 12);
+  }
+}
+function dibujarRejilla(W) {
+  const periodo = 60 / S.bpm, paso = periodo / S.div;
+  const tIni = xAt(X0), tFin = xAt(W);
+  const dibujaSub = paso * S.zoom >= 7 && S.div > 1;
+  const dibujaBeat = periodo * S.zoom >= 6;
+  let i = Math.floor((tIni - S.offset) / paso) - 1;
+  const fin = Math.ceil((tFin - S.offset) / paso) + 1;
+  g.font = '11px "Segoe UI", Arial, sans-serif';
+  g.textAlign = 'left';
+  for (; i <= fin; i++) {
+    const t = S.offset + i * paso;
+    if (t < 0) continue;
+    const x = tAx(t);
+    if (x < X0 - 1 || x > W) continue;
+    const esBeat = ((i % S.div) + S.div) % S.div === 0;
+    const nBeat = Math.floor(i / S.div);
+    const esCompas = esBeat && ((nBeat % 4) + 4) % 4 === 0;
+    if (!esBeat && !dibujaSub) continue;
+    if (esBeat && !esCompas && !dibujaBeat) continue;
+    g.strokeStyle = esCompas ? 'rgba(255,255,255,0.55)' : esBeat ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.10)';
+    g.lineWidth = esCompas ? 1.5 : 1;
+    const yIni = esCompas ? 0 : esBeat ? ALTO_ONDA : Y_CARRILES;
+    g.beginPath();
+    g.moveTo(x, yIni);
+    g.lineTo(x, ALTO_TOTAL);
+    g.stroke();
+    if (esCompas) {
+      g.fillStyle = '#ddd';
+      g.fillText(String(nBeat / 4 + 1), x + 4, ALTO_ONDA + 25);
+    }
+  }
+}
+function dibujar(pos) {
+  const W = S.W;
+  g.fillStyle = '#171717';
+  g.fillRect(0, 0, W, ALTO_TOTAL);
+  g.fillStyle = '#1a1a1a';
+  g.fillRect(X0, ALTO_ONDA, W - X0, ALTO_REGLA);
+  for (let c = 0; c < 4; c++) {
+    g.fillStyle = c % 2 ? '#1c1c1c' : '#212121';
+    g.fillRect(X0, Y_CARRILES + c * ALTO_CARRIL, W - X0, ALTO_CARRIL);
+  }
+  dibujarOnda(W);
+  dibujarRejilla(W);
+  dibujarMarcadores(W);
+
+  // notas (una tecla ancha ocupa varios carriles hacia abajo)
+  for (const n of S.notas) {
+    const x0 = tAx(n.t), x1 = tAx(n.t + n.d);
+    if (x1 < X0 - 20 || x0 > W + 20) continue;
+    const yA = Y_CARRILES + n.c * ALTO_CARRIL + ALTO_CARRIL / 2;
+    const yB = Y_CARRILES + (n.c + n.w - 1) * ALTO_CARRIL + ALTO_CARRIL / 2;
+    const col = colorNota(n);
+    if (n.d > 0) {
+      g.fillStyle = col + '66';
+      rr(g, x0, yA - 12, Math.max(4, x1 - x0), yB - yA + 24, 6);
+      g.fill();
+    }
+    g.fillStyle = col;
+    rr(g, x0 - 7, yA - 13, 14, yB - yA + 26, 5);
+    g.fill();
+    if (n.l) {
+      g.fillStyle = '#fff';
+      g.font = '11px "Segoe UI", Arial, sans-serif';
+      g.textAlign = 'left';
+      g.fillText(n.l, x0 + 9, Y_CARRILES + n.c * ALTO_CARRIL + 11);
+    }
+  }
+
+  // tecla "fantasma": muestra dónde se pondrá la siguiente
+  const colorNuevo = (c) => (S.tipo > 0 ? TIPOS[S.tipo].color : COLORES[c]);
+  if (S.arrastre) {
+    const a = S.arrastre;
+    const yA = Y_CARRILES + a.c * ALTO_CARRIL + ALTO_CARRIL / 2;
+    const yB = Y_CARRILES + (a.c + S.ancho - 1) * ALTO_CARRIL + ALTO_CARRIL / 2;
+    g.globalAlpha = 0.55;
+    g.fillStyle = colorNuevo(a.c);
+    if (a.t1 - a.t0 >= MIN_LARGA) { rr(g, tAx(a.t0), yA - 12, tAx(a.t1) - tAx(a.t0), yB - yA + 24, 6); g.fill(); }
+    rr(g, tAx(a.t0) - 7, yA - 13, 14, yB - yA + 26, 5);
+    g.fill();
+    g.globalAlpha = 1;
+  } else if (S.hover && S.hover.c >= 0) {
+    const c = clamp(S.hover.c, 0, 4 - S.ancho);
+    const t = snapT(xAt(S.hover.x));
+    const yA = Y_CARRILES + c * ALTO_CARRIL + ALTO_CARRIL / 2;
+    const yB = Y_CARRILES + (c + S.ancho - 1) * ALTO_CARRIL + ALTO_CARRIL / 2;
+    g.globalAlpha = 0.35;
+    g.fillStyle = colorNuevo(c);
+    rr(g, tAx(t) - 7, yA - 13, 14, yB - yA + 26, 5);
+    g.fill();
+    g.globalAlpha = 1;
+  }
+
+  // columna izquierda con los carriles
+  g.fillStyle = '#171717';
+  g.fillRect(0, 0, X0, ALTO_TOTAL);
+  g.font = 'bold 12px "Segoe UI", Arial, sans-serif';
+  g.textAlign = 'center';
+  for (let c = 0; c < 4; c++) {
+    const yC = Y_CARRILES + c * ALTO_CARRIL + ALTO_CARRIL / 2;
+    g.fillStyle = COLORES[c];
+    g.beginPath(); g.arc(X0 / 2, yC, 14, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#171717';
+    g.fillText((c + 1) + ' ' + LETRAS[c], X0 / 2, yC + 4);
+  }
+  g.textAlign = 'left';
+
+  // cursor de reproducción
+  const xp = tAx(pos);
+  if (xp >= X0 && xp <= W) {
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = 2;
+    g.beginPath(); g.moveTo(xp, 0); g.lineTo(xp, ALTO_TOTAL); g.stroke();
+    g.fillStyle = '#ffffff';
+    g.beginPath(); g.moveTo(xp - 6, 0); g.lineTo(xp + 6, 0); g.lineTo(xp, 9); g.closePath(); g.fill();
+  }
+}
+
+// ---------- Dibujo: vista previa (misma geometría que el juego) ----------
+function dibujarVista(pos) {
+  const w = 460, h = 200;
+  const yZona = h * 0.8;
+  const xB = (b, t) => {
+    const aA = w * 0.22, aB = w * 0.70;
+    const a = aA + (aB - aA) * t;
+    return (w - a) / 2 + a * b / 4;
+  };
+  gv.fillStyle = '#171717';
+  gv.fillRect(0, 0, w, h);
+  const tFinal = h / yZona;
+  gv.strokeStyle = 'rgba(255,210,63,0.43)';
+  gv.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    gv.beginPath(); gv.moveTo(xB(i, 0), 0); gv.lineTo(xB(i, tFinal), h); gv.stroke();
+  }
+  gv.strokeStyle = '#FF8A1E';
+  gv.lineWidth = 3;
+  rr(gv, xB(0, 1) - 6, yZona - 8, xB(4, 1) - xB(0, 1) + 12, 16, 8);
+  gv.stroke();
+
+  const caida = 25 / S.velVista;
+  for (const n of S.notas) {
+    const pc = 1 - (n.t - pos) / caida;
+    const pt = 1 - (n.t + n.d - pos) / caida;
+    if (pc < -0.05 || (n.d > 0 ? pt : pc) > 1.2) continue;
+    const col = colorNota(n);
+    const cabeza = (n.d > 0 && pos >= n.t && pos <= n.t + n.d) ? 1 : pc;
+    if (n.d > 0) {
+      const cola = pt < 0 ? 0 : pt;
+      if (cola < cabeza) {
+        const borde = (p, izq) => {
+          const i = xB(n.c, p), d = xB(n.c + n.w, p), m = (d - i) * 0.03;
+          return izq ? i + m : d - m;
+        };
+        gv.fillStyle = col + '6E';
+        gv.beginPath();
+        gv.moveTo(borde(cola, true), cola * yZona);
+        gv.lineTo(borde(cola, false), cola * yZona);
+        gv.lineTo(borde(cabeza, false), cabeza * yZona);
+        gv.lineTo(borde(cabeza, true), cabeza * yZona);
+        gv.closePath();
+        gv.fill();
+      }
+    }
+    const izq = xB(n.c, cabeza), der = xB(n.c + n.w, cabeza);
+    const ancho = der - izq, unidad = ancho / n.w, alto = unidad * 0.18;
+    gv.fillStyle = col;
+    rr(gv, izq + ancho * 0.03, cabeza * yZona - alto / 2, ancho * 0.94, alto, alto / 3);
+    gv.fill();
+    if (n.l) {
+      gv.fillStyle = '#ffffff';
+      gv.font = 'bold ' + Math.max(8, Math.round(unidad * 0.22)) + 'px "Segoe UI", Arial, sans-serif';
+      gv.textAlign = 'center';
+      gv.fillText(n.l, (izq + der) / 2, cabeza * yZona - alto / 2 - unidad * 0.1);
+      gv.textAlign = 'left';
+    }
+  }
+}
+
+// ---------- Letra y marcadores ----------
+function asignarLetra() {
+  const tokens = $('letra').value.split(/[\s\-]+/).filter(Boolean);
+  if (!tokens.length) { mensaje('Escribe primero la letra por sílabas (por ejemplo: es-to es u-na can-ción).', true); return; }
+  const desde = posicionActual() - 0.02;
+  const grupos = [];
+  for (const n of S.notas) {
+    if (n.t < desde) continue;
+    const ult = grupos[grupos.length - 1];
+    if (ult && Math.abs(ult[0].t - n.t) < 0.03) ult.push(n); else grupos.push([n]);
+  }
+  if (!grupos.length) { mensaje('No hay teclas desde el cursor hacia adelante.', true); return; }
+  guardarDeshacer();
+  let usados = 0;
+  for (let i = 0; i < grupos.length && i < tokens.length; i++) {
+    for (const n of grupos[i]) { if (tokens[i] === '.') delete n.l; else n.l = tokens[i]; }
+    usados++;
+  }
+  cambio();
+  mensaje('Asigné ' + usados + ' textos desde ' + mmss(posicionActual()) + '.' +
+    (tokens.length > grupos.length ? ' Sobraron ' + (tokens.length - grupos.length) + ' sílabas.' : ''));
+}
+function ponerMarcador() {
+  const pos = posicionActual();
+  const cerca = S.marcadores.find((m) => Math.abs(m.t - pos) < 0.5);
+  const txt = prompt('Nombre de la sección (Intro, Verso, Coro...). Déjalo vacío para quitar este marcador:', cerca ? cerca.l : '');
+  if (txt === null) return;
+  if (cerca) S.marcadores.splice(S.marcadores.indexOf(cerca), 1);
+  if (txt.trim()) S.marcadores.push({ t: r4(pos), l: txt.trim() });
+  S.marcadores.sort((a, b) => a.t - b.t);
+  guardarLocal();
+}
+
+// ---------- Scroll / zoom ----------
+function sincronizarScroll() {
+  S.scroll = clamp(S.scroll, 0, Math.max(0, duracion() - 1));
+  $('barraScroll').value = String(S.scroll);
+}
+function autoScroll(pos) {
+  const x = tAx(pos);
+  if (x > S.W * 0.75 || x < X0) {
+    S.scroll = Math.max(0, pos - (S.W * 0.25 - X0) / S.zoom);
+    sincronizarScroll();
+  }
+}
+
+// ---------- Ratón ----------
+function posRaton(e) {
+  const r = lienzo.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+function carrilEn(y) {
+  const c = Math.floor((y - Y_CARRILES) / ALTO_CARRIL);
+  return c >= 0 && c <= 3 ? c : -1;
+}
+lienzo.addEventListener('contextmenu', (e) => e.preventDefault());
+lienzo.addEventListener('mousedown', (e) => {
+  const { x, y } = posRaton(e);
+  if (x < X0) return;
+  if (y < Y_CARRILES) { if (e.button === 0) ir(xAt(x)); return; }
+  const c = carrilEn(y);
+  if (c < 0) return;
+  const hit = notaEn(x, c);
+  if (e.button === 2) { if (hit) borrarNota(hit); return; }
+  if (e.button !== 0) return;
+  if (hit) {
+    if (e.shiftKey && hit.k !== S.tipo) { guardarDeshacer(); hit.k = S.tipo; cambio(); }
+    return;
+  }
+  const t = snapT(xAt(x));
+  S.arrastre = { c: clamp(c, 0, 4 - S.ancho), t0: t, t1: t };
+});
+lienzo.addEventListener('mousemove', (e) => {
+  const { x, y } = posRaton(e);
+  S.hover = { x, y, c: x >= X0 ? carrilEn(y) : -1 };
+  if (S.arrastre) S.arrastre.t1 = snapT(xAt(x));
+});
+lienzo.addEventListener('mouseleave', () => { S.hover = null; });
+window.addEventListener('mouseup', () => {
+  const a = S.arrastre;
+  if (!a) return;
+  S.arrastre = null;
+  const d = a.t1 - a.t0;
+  if (!agregarNota(a.t0, a.c, d >= MIN_LARGA ? d : 0, S.tipo, S.ancho)) {
+    mensaje('Ahí ya hay otra tecla en esos carriles.', true);
+  }
+});
+lienzo.addEventListener('dblclick', (e) => {
+  const { x, y } = posRaton(e);
+  const c = carrilEn(y);
+  if (c < 0 || x < X0) return;
+  const hit = notaEn(x, c);
+  if (!hit) return;
+  const txt = prompt('Texto de esta tecla (sílaba o palabra). Déjalo vacío para quitarlo:', hit.l || '');
+  if (txt === null) return;
+  guardarDeshacer();
+  if (txt.trim()) hit.l = txt.trim(); else delete hit.l;
+  cambio();
+});
+lienzo.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const { x } = posRaton(e);
+  if (e.ctrlKey) {
+    const tCursor = xAt(x);
+    S.zoom = clamp(S.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15), 20, 500);
+    S.scroll = tCursor - (x - X0) / S.zoom;
+    $('zoom').value = String(Math.round(S.zoom));
+  } else {
+    S.scroll += (e.deltaX + e.deltaY) / S.zoom;
+  }
+  sincronizarScroll();
+}, { passive: false });
+
+// ---------- Teclado ----------
+function teclaAbajo(k) {
+  if (S.abajo[k]) return;
+  const c = TECLAS[k];
+  const bruto = posicionActual() - S.retardoMs / 1000;
+  const n = agregarNota(snapT(bruto), c, 0, S.tipo, S.ancho);
+  S.abajo[k] = n ? { nota: n, inicio: bruto } : null;
+}
+function teclaArriba(k) {
+  const info = S.abajo[k];
+  delete S.abajo[k];
+  if (!info) return;
+  const bruto = posicionActual() - S.retardoMs / 1000;
+  const dur = bruto - info.inicio;
+  if (dur < 0.35) return;
+  const d = r4(snapT(info.inicio + dur) - info.nota.t);
+  if (d >= MIN_LARGA && !choca(info.nota.t, info.nota.c, d, info.nota.w, info.nota)) {
+    info.nota.d = d;
+    cambio();
+  }
+}
+document.addEventListener('keydown', (e) => {
+  const tag = e.target.tagName;
+  const escribiendo = (tag === 'INPUT' && e.target.type !== 'checkbox' && e.target.type !== 'range') || tag === 'SELECT' || tag === 'TEXTAREA';
+  if (escribiendo) return;
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); deshacer(); return; }
+  if (S.grabarTeclado && S.playing && TECLAS[k] !== undefined && !e.repeat && !e.ctrlKey && !e.metaKey) {
+    e.preventDefault();
+    teclaAbajo(k);
+    return;
+  }
+  if (k === ' ') { e.preventDefault(); alternarPlay(); }
+  else if (k === 'ArrowLeft') { e.preventDefault(); ir(posicionActual() - (e.shiftKey ? 5 : 1)); }
+  else if (k === 'ArrowRight') { e.preventDefault(); ir(posicionActual() + (e.shiftKey ? 5 : 1)); }
+  else if (k === 'Home') { e.preventDefault(); ir(0); }
+  else if (k === 'Delete' || k === 'Backspace') {
+    if (S.hover && S.hover.c >= 0) { const n = notaEn(S.hover.x, S.hover.c); if (n) borrarNota(n); }
+  } else if (k === 't') tapTempo();
+  else if (k === 'm') ponerMarcador();
+});
+document.addEventListener('keyup', (e) => {
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (TECLAS[k] !== undefined) teclaArriba(k);
+});
+// después de usar un botón o un cuadro, el foco se quita para que Espacio siga reproduciendo
+document.addEventListener('click', (e) => { if (e.target.tagName === 'BUTTON') e.target.blur(); });
+document.addEventListener('change', (e) => { if (e.target.type === 'checkbox' || e.target.tagName === 'SELECT') e.target.blur(); });
+
+// ---------- Controles ----------
+$('archivoAudio').addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  mensaje('Leyendo la canción…');
+  try {
+    const datos = await f.arrayBuffer();
+    crearCtx();
+    const buf = await ctx.decodeAudioData(datos);
+    cargarBuffer(buf, f.name);
+  } catch (err) {
+    mensaje('No pude leer ese audio. Prueba con un .mp3 o .wav (' + err.message + ')', true);
+  }
+  e.target.value = '';
+});
+$('archivoNivel').addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    const d = importarNivel(await f.text());
+    mensaje('Nivel abierto: ' + S.notas.length + ' notas. ' +
+      (S.buffer ? '' : 'Ahora abre su canción (' + (d.audio || 'audio') + ') con "Abrir canción".'));
+  } catch (err) {
+    mensaje('No pude leer ese archivo: ' + err.message, true);
+  }
+  e.target.value = '';
+});
+$('nombre').addEventListener('input', (e) => { S.nombre = e.target.value; actualizarInfo(); guardarLocal(); });
+$('bpm').addEventListener('input', (e) => {
+  const v = parseFloat(e.target.value);
+  if (!isNaN(v)) { S.bpm = clamp(v, 30, 300); cambio(); }
+});
+$('offset').addEventListener('input', (e) => {
+  const v = parseFloat(e.target.value);
+  if (!isNaN(v)) { S.offset = Math.max(0, v); cambio(); }
+});
+document.querySelectorAll('button[data-campo]').forEach((b) => {
+  b.addEventListener('click', () => {
+    const campo = b.dataset.campo, delta = parseFloat(b.dataset.delta);
+    if (campo === 'bpm') S.bpm = clamp(r4(S.bpm + delta), 30, 300);
+    else S.offset = Math.max(0, r4(S.offset + delta));
+    sincronizarUI();
+    cambio();
+  });
+});
+$('div').addEventListener('change', (e) => { S.div = parseInt(e.target.value, 10); cambio(); });
+$('ajuste').addEventListener('change', (e) => {
+  S.ajuste = e.target.value;
+  if (S.ajuste !== 'rejilla' && S.ajuste !== 'libre' && !S.golpes) {
+    mensaje('Todavía no hay golpes analizados: abre una canción y espera a que termine el análisis.', true);
+  }
+});
+$('tipo').addEventListener('change', (e) => { S.tipo = parseInt(e.target.value, 10); });
+$('ancho').addEventListener('change', (e) => { S.ancho = parseInt(e.target.value, 10); });
+$('btnLetra').addEventListener('click', asignarLetra);
+$('btnQuitarTextos').addEventListener('click', () => {
+  if (!S.notas.some((n) => n.l)) return;
+  guardarDeshacer();
+  for (const n of S.notas) delete n.l;
+  cambio();
+});
+$('btnMarcador').addEventListener('click', ponerMarcador);
+$('btnTap').addEventListener('click', tapTempo);
+$('btnDetectar').addEventListener('click', () => {
+  if (!S.buffer) { mensaje('Primero abre una canción.', true); return; }
+  mensaje('Analizando la canción…');
+  setTimeout(() => {
+    const r = detectarBPM(S.buffer);
+    if (!r) { mensaje('La canción es muy corta para detectar el BPM.', true); return; }
+    S.bpm = r.bpm;
+    if (r.primerGolpe != null && S.offset === 0) S.offset = r.primerGolpe;
+    sincronizarUI();
+    cambio();
+    mensaje('BPM aproximado: ' + r.bpm + (r.primerGolpe != null ? ' · primer golpe cerca de ' + r.primerGolpe + ' s' : '') +
+      '. Es un cálculo aproximado: compara la rejilla con los golpes al principio y al final de la canción y ajusta de 0.1 en 0.1.');
+  }, 30);
+});
+$('btnMarcar').addEventListener('click', () => {
+  if (!S.buffer) { mensaje('Primero abre una canción.', true); return; }
+  S.offset = r4(posicionActual());
+  sincronizarUI();
+  cambio();
+  mensaje('Primer tiempo marcado en ' + S.offset + ' s.');
+});
+$('btnInicio').addEventListener('click', () => ir(0));
+$('btnPlay').addEventListener('click', alternarPlay);
+$('btnFin').addEventListener('click', () => { if (S.buffer) { S.scroll = Math.max(0, S.buffer.duration - 4); sincronizarScroll(); } });
+$('rate').addEventListener('change', (e) => {
+  const sonaba = S.playing;
+  if (sonaba) pausar();
+  S.rate = parseFloat(e.target.value);
+  if (sonaba) reproducir();
+});
+$('ticks').addEventListener('change', (e) => { S.ticks = e.target.checked; reiniciarSonidos(posicionActual()); });
+$('metronomo').addEventListener('change', (e) => { S.metronomo = e.target.checked; reiniciarSonidos(posicionActual()); });
+$('seguir').addEventListener('change', (e) => { S.seguir = e.target.checked; });
+$('zoom').addEventListener('input', (e) => { S.zoom = parseFloat(e.target.value); sincronizarScroll(); });
+$('barraScroll').addEventListener('input', (e) => { S.scroll = parseFloat(e.target.value); });
+$('grabarTeclado').addEventListener('change', (e) => {
+  S.grabarTeclado = e.target.checked;
+  if (S.grabarTeclado) mensaje('Reproduce la canción y pulsa D F J K (o 1 2 3 4). Mantén la tecla para una larga. Al terminar corrige con el ratón.');
+});
+$('retardo').addEventListener('input', (e) => { S.retardoMs = clamp(parseFloat(e.target.value) || 0, 0, 300); });
+$('btnDeshacer').addEventListener('click', deshacer);
+$('btnBorrar').addEventListener('click', () => {
+  if (!S.notas.length) return;
+  if (confirm('¿Borrar todas las teclas de este nivel? (Puedes deshacerlo con Ctrl+Z)')) {
+    guardarDeshacer();
+    S.notas = [];
+    cambio();
+  }
+});
+$('dificultad').addEventListener('change', (e) => { S.dificultad = e.target.value; guardarLocal(); });
+$('velVista').addEventListener('input', (e) => { S.velVista = clamp(parseFloat(e.target.value) || 10, 1, 20); });
+$('btnDescargar').addEventListener('click', descargarNivel);
+window.addEventListener('resize', ajustarLienzo);
+
+// ---------- Bucle principal ----------
+function actualizarReloj(pos) {
+  const periodo = 60 / S.bpm;
+  const compas = pos >= S.offset ? 'compás ' + (Math.floor((pos - S.offset) / (4 * periodo)) + 1) : 'antes del primer tiempo';
+  $('reloj').textContent = mmss(pos) + ' · ' + compas;
+}
+function bucle() {
+  try {
+    const pos = posicionActual();
+    if (S.playing) {
+      programarSonidos(pos);
+      if (S.seguir) autoScroll(pos);
+    }
+    dibujar(pos);
+    dibujarVista(pos);
+    actualizarReloj(pos);
+  } catch (err) { console.error(err); }
+  requestAnimationFrame(bucle);
+}
+
+ajustarLienzo();
+sincronizarUI();
+actualizarInfo();
+bucle();
+
+// Para pruebas automáticas
+window.RIT = { S, agregarNota, borrarNota, deshacer, snapT, jsonNivel, importarNivel, detectarBPM, cargarBuffer,
+  posicionActual, reproducir, pausar, ir, stats, teclaAbajo, teclaArriba, notaEn, audioSeguro, idSeguro,
+  tapTempo, calcularPicos, carrilEn, analizarBandas, detectarGolpes, asignarLetra, ponerMarcador, choca };
+})();
+</script>
+</body>
+</html>

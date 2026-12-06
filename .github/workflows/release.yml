@@ -1,0 +1,60 @@
+name: Release automático
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Instalar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Instalar Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.5'
+          cache: true
+
+      - name: Descargar los paquetes
+        run: flutter pub get
+
+      - name: Revisar el código
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Construir el APK
+        run: flutter build apk --release
+
+      - name: Ponerle nombre al APK
+        run: cp build/app/outputs/flutter-apk/app-release.apk ritnova-v1.0.${{ github.run_number }}.apk
+
+      - name: Publicar el release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: RITNOVA v1.0.${{ github.run_number }}
+          generate_release_notes: true
+          files: ritnova-v1.0.${{ github.run_number }}.apk
+          body: |
+            RITNOVA: juego de ritmo.
+
+            Cómo instalarlo
+            1. Descarga el archivo .apk
+            2. Ábrelo en tu teléfono  y permite instalar apps de esta fuente si te lo pide.
+            3. Juega con el teléfono en horizontal.
+
+            Créditos de la música
+            "let's watch the stars" by Alex Coldfire, licencia CC BY-ND 4.0
+            https://creativecommons.org/licenses/by-nd/4.0/

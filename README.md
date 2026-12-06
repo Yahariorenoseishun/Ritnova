@@ -27,12 +27,14 @@ Las teclas caen por cuatro carriles y hay que tocarlas justo cuando cruzan la ba
 8. [Tecnologías utilizadas](#tecnologías-utilizadas)
 9. [Estructura del proyecto](#estructura-del-proyecto)
 10. [Diagramas](#diagramas)
-11. [Cómo ejecutarlo](#cómo-ejecutarlo)
-12. [Construcción de APK e IPA](#construcción-de-apk-e-ipa)
-13. [Protección de datos](#protección-de-datos)
-14. [Audio y licencias](#audio-y-licencias)
-15. [Estado y hoja de ruta](#estado-y-hoja-de-ruta)
-16. [Licencia](#licencia)
+11. [Prerrequisitos](#prerrequisitos)
+12. [Cómo instalar](#cómo-instalar)
+13. [Cómo desarrollar](#cómo-desarrollar)
+14. [Construcción de APK y releases](#construcción-de-apk-y-releases)
+15. [Protección de datos](#protección-de-datos)
+16. [Audio y licencias](#audio-y-licencias)
+17. [Estado y hoja de ruta](#estado-y-hoja-de-ruta)
+18. [Licencia](#licencia)
 
 ---
 
@@ -403,38 +405,81 @@ sequenceDiagram
     Pantalla-->>Jugador: muestra puntos, combo, vida y juicio
 ```
 
-## Cómo ejecutarlo
+## Prerrequisitos
 
-**Requisitos:** Flutter 3.47 o superior, Android Studio con un emulador (o un teléfono Android con depuración USB) y Git.
+**Para solo jugar**
+
+- Un teléfono **Android** con permiso para instalar apps que no vienen de Google Play.
+- No se necesita internet para jugar: la tipografía y el audio vienen dentro de la app.
+
+**Para desarrollar o compilar el proyecto**
+
+| Herramienta | Para qué | Versión usada |
+|---|---|---|
+| **Git** (y GitHub Desktop, opcional) | Descargar el código y guardar los cambios | cualquiera reciente |
+| **Flutter SDK** | Compilar y ejecutar la app | 3.47 (canal stable), con Dart 3 |
+| **Android Studio** | Trae el SDK de Android y el emulador | cualquiera reciente |
+| **JDK 17** | Lo necesita Android para compilar (Android Studio ya lo incluye) | 17 |
+| **Visual Studio Code** con las extensiones *Flutter* y *Dart* | Editor de código | cualquiera reciente |
+| Un **teléfono Android con depuración USB** o un emulador | Probar la app | — |
+
+Para comprobar que todo quedó bien instalado, corre `flutter doctor` en una terminal: debe marcar las secciones de Flutter y Android sin errores. Compilar para iOS no es posible desde Windows: requiere una Mac con Xcode.
+
+## Cómo instalar
+
+### Opción A: solo quiero jugar (recomendada)
+
+1. Entra a la sección de releases: <https://github.com/Yahariorenoseishun/Ritnova/releases/latest>
+2. En **Assets**, descarga el archivo `ritnova-v….apk`.
+3. Ábrelo en tu teléfono Android. Si te lo pide, permite instalar apps desde esa fuente.
+4. Abre RITNOVA y juega con el teléfono en horizontal.
+
+### Opción B: desde el código
 
 ```bash
-git clone https://github.com/TU-USUARIO/Ritnova.git
+git clone https://github.com/Yahariorenoseishun/Ritnova.git
 cd Ritnova
 flutter pub get
 flutter run
 ```
 
-Cambia `Yahariorenoseishun
-` por el usuario de GitHub del repositorio. Para comprobar que tu instalación está bien, corre `flutter doctor`. El juego se abre en horizontal.
+Conecta un teléfono con depuración USB o abre un emulador antes de `flutter run`. El juego se abre en horizontal.
 
-Dentro de `flutter run`: **r** recarga los cambios de código, **R** reinicia la app y **q** la cierra. Si cambias archivos de `assets/`, cierra con `q` y vuelve a ejecutar.
+## Cómo desarrollar
 
-## Construcción de APK e IPA
+1. **Descarga el proyecto** (Opción B de arriba) y ábrelo con Visual Studio Code (*File → Open Folder*).
+2. **Ejecútalo** con `flutter run`. Mientras corre, en esa misma terminal: **r** recarga los cambios de código, **R** reinicia la app y **q** la cierra. Si cambias archivos de `assets/` o `pubspec.yaml`, cierra con `q` y vuelve a ejecutar.
+3. **Ubica lo que quieres cambiar** con la sección [Estructura del proyecto](#estructura-del-proyecto): lo que se ve está en `lib/screens/` y `lib/widgets/`, las reglas en `lib/models/`, el juego en `lib/game/` y los colores y letras en `lib/theme/`.
+4. **Tareas comunes:**
+   - *Agregar un nivel:* copia su `.json` y su audio a `assets/niveles/` y `assets/audio/` (ver [Niveles](#niveles)), o créalo con el [editor de niveles](#editor-de-niveles).
+   - *Cambiar un color:* `lib/theme/app_colors.dart`.
+   - *Cambiar vida, puntos o la dificultad de los juicios:* `lib/models/partida.dart` y `lib/game/ritnova_game.dart`.
+   - *Cambiar las habilidades:* `lib/models/habilidades.dart`.
+5. **Revisa el código** antes de guardar: `flutter analyze` busca errores y avisos.
+6. **Guarda los cambios con Git:** un commit por cada cambio, con un mensaje corto que diga qué hace (por ejemplo `Pantalla previa con ajustes y habilidades`). Antes de cada commit, revisa que no aparezcan archivos que empiecen con `personal`, ni claves de firma (`.jks`, `key.properties`).
+7. **Al hacer push a `main`** se construye y publica el APK automáticamente (ver la siguiente sección).
 
-### Hoy (manual)
+## Construcción de APK y releases
+
+### Automática: un release en cada push a `main`
+
+El archivo `.github/workflows/release.yml` define un flujo de **GitHub Actions**. Cada vez que se hace *push* a la rama `main` (o se ejecuta a mano desde la pestaña *Actions*), GitHub:
+
+1. descarga el código,
+2. instala Java 17 y Flutter 3.47.5,
+3. descarga los paquetes (`flutter pub get`),
+4. revisa el código (`flutter analyze`),
+5. construye el APK (`flutter build apk --release`),
+6. crea un **release** nuevo con la etiqueta `v1.0.N` (donde N es el número de ejecución) y le adjunta el APK `ritnova-v1.0.N.apk`, con las notas de cambios y los créditos de la música.
+
+El avance se ve en la pestaña **Actions** del repositorio y el resultado en **Releases**. El APK incluye lo que esté en `assets/` dentro del repositorio; las canciones de uso personal quedan fuera porque el `.gitignore` las excluye.
+
+### Manual
 
 - **APK de Android:** `flutter build apk --release` genera `build/app/outputs/flutter-apk/app-release.apk`.
 - **Paquete para Google Play:** `flutter build appbundle --release`.
-- **Firma:** el APK de arriba usa la firma de depuración. Para publicar en una tienda hará falta una firma propia (un archivo de claves `.jks`), que **nunca debe subirse al repositorio**.
+- **Firma:** estos APK usan la firma de depuración. Para publicar en una tienda hará falta una firma propia (un archivo de claves `.jks`), que **nunca debe subirse al repositorio**.
 - **IPA de iOS:** no aplica por ahora. Compilar para iOS exige una Mac con Xcode y una cuenta de Apple Developer para firmar la app; el desarrollo actual es en Windows.
-
-### Plan: construcción automática (🔜)
-
-La idea es usar **GitHub Actions** para construir sin hacerlo a mano:
-
-- En cada *push* a la rama principal: instalar Flutter, correr `flutter pub get`, `flutter analyze` y `flutter build apk --release`, y guardar el APK como archivo descargable de la ejecución.
-- Al crear una etiqueta de versión (por ejemplo `v1.0.0`): construir el APK y publicarlo en la sección *Releases* del repositorio.
-- iOS: solo si se consigue una cuenta de Apple Developer, con un trabajo en un servidor macOS y las claves de firma guardadas como *secrets* de GitHub.
 
 ## Protección de datos
 
@@ -476,6 +521,7 @@ RITNOVA guarda lo mínimo y nada fuera del dispositivo.
 - [x] Fuente Poppins incluida (sin conexión) y música del menú
 - [x] Habilidades (ayudas y retos) con multiplicador de puntos
 - [x] Créditos de las canciones con licencia
+- [x] Release automático del APK en cada push a `main` (GitHub Actions)
 
 **Pendiente**
 
@@ -483,7 +529,6 @@ RITNOVA guarda lo mínimo y nada fuera del dispositivo.
 - [ ] Confirmar la licencia de las canciones que aún no la tienen documentada
 - [ ] Pruebas documentadas (tabla de pruebas) y prueba completa en teléfono
 - [ ] Manual de usuario y manual técnico
-- [ ] Construcción automática del APK con GitHub Actions
 - [ ] Ideas opcionales: calibración guiada de la sincronía, vibración, mantener la pantalla encendida, otros tipos de nota (flicks y slides), niveles descargables y pruebas unitarias
 
 ## Licencia
