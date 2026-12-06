@@ -3,7 +3,7 @@
 **Juego de ritmo y reflejos para móviles, hecho con Flutter y Flame.**
 Las teclas caen por cuatro carriles y hay que tocarlas justo cuando cruzan la barra de toque, siguiendo el ritmo de la canción.
 
-> **Estado del proyecto: versión final para Android.** Esta guía describe lo que la app hace hoy. Lo que todavía falta para publicarla está en [Estado y hoja de ruta](#estado-y-hoja-de-ruta).
+> **Estado del proyecto: versión final para Android.** Esta guía describe lo que la app hace hoy.
 
 <!-- CAPTURAS: guarda las imágenes en docs/capturas y quita los comentarios de las líneas de abajo
 ![Inicio](docs/capturas/inicio.png)
@@ -26,15 +26,10 @@ Las teclas caen por cuatro carriles y hay que tocarlas justo cuando cruzan la ba
 7. [Cómo funciona por dentro](#cómo-funciona-por-dentro)
 8. [Tecnologías utilizadas](#tecnologías-utilizadas)
 9. [Estructura del proyecto](#estructura-del-proyecto)
-10. [Diagramas](#diagramas)
-11. [Prerrequisitos](#prerrequisitos)
-12. [Cómo instalar](#cómo-instalar)
-13. [Cómo desarrollar](#cómo-desarrollar)
-14. [Construcción de APK y releases](#construcción-de-apk-y-releases)
-15. [Protección de datos](#protección-de-datos)
-16. [Audio y licencias](#audio-y-licencias)
-17. [Estado y hoja de ruta](#estado-y-hoja-de-ruta)
-18. [Licencia](#licencia)
+10. [Prerrequisitos](#prerrequisitos)
+11. [Cómo instalar](#cómo-instalar)
+12. [Cómo desarrollar](#cómo-desarrollar)
+13. [Construcción de APK y releases](#construcción-de-apk-y-releases)
 
 ---
 
@@ -156,7 +151,7 @@ Cada nota es `[tiempo, carril, duración, tipo, ancho, texto]` y solo los tres p
 | Choose Motivation | 3 ★ | Pendiente de confirmar licencia antes de publicar |
 | Brave, Dekeboko | 3 ★ | Pendiente de confirmar licencia antes de publicar |
 
-Los niveles con canciones de uso personal no se incluyen en el repositorio (ver [Audio y licencias](#audio-y-licencias)).
+Los niveles con canciones de uso personal no se incluyen en el repositorio (los créditos y licencias están en [`LICENCIAS_AUDIO.md`](LICENCIAS_AUDIO.md)).
 
 ## Pantallas
 
@@ -259,152 +254,6 @@ docs/                             Documentación, capturas y evidencia de licenc
 LICENCIAS_AUDIO.md                Créditos y condiciones de cada canción
 ```
 
-## Diagramas
-
-Los diagramas muestran el estado actual del código. Se dibujan con Mermaid, que GitHub renderiza directamente.
-
-### Flujo de pantallas
-
-```mermaid
-flowchart LR
-    A["Carga"] --> B["Inicio"]
-    B --> C["Niveles"]
-    B --> D["Favoritos"]
-    B --> E["Opciones"]
-    C --> F["Pantalla previa"]
-    D --> F
-    F --> G["Juego"]
-    G <--> P["Pausa"]
-    G --> H["Resultado"]
-    H --> F
-    E --> I["Habilidades"]
-    E --> J["Cómo jugar"]
-    E --> K["Créditos"]
-```
-
-### Clases
-
-```mermaid
-classDiagram
-    class RitnovaGame {
-        +double tiempo
-        +double tiempoCaida
-        +update(dt)
-        +onTapDown(evento)
-        +pausar()
-        +reanudar()
-    }
-    class Tecla {
-        +double tiempoObjetivo
-        +double progreso
-        +bool esLarga
-        +bool resuelta
-    }
-    class Partida {
-        +int puntaje
-        +int combo
-        +int vida
-        +double multiplicador
-        +registrar(juicio)
-    }
-    class Juicio {
-        <<enumeration>>
-        perfect
-        great
-        bad
-        miss
-        hold
-    }
-    class Nota {
-        +double tiempo
-        +int carril
-        +double duracion
-        +int tipo
-        +int ancho
-        +String texto
-    }
-    class Cancion {
-        +String id
-        +String archivo
-        +double bpm
-        +List~Nota~ patron
-    }
-    class Nivel {
-        +String id
-        +String nombre
-        +int dificultad
-        +String cancionId
-    }
-    class Catalogo {
-        +cargar()
-    }
-    class Progreso {
-        +cargar()
-        +esFavorito(id)
-        +alternarFavorito(id)
-        +mejorPuntaje(id)
-        +guardarAjustes()
-        +guardarHabilidades()
-        +borrarTodo()
-    }
-    class ConfiguracionAudio {
-        +double volumenMusica
-        +double volumenEfectos
-        +double velocidad
-        +double desfaseMs
-    }
-    class Habilidades {
-        +double multiplicador
-        +double factorDano
-        +double factorVentana
-        +double factorVelocidad
-    }
-    class MusicaMenu {
-        +iniciar()
-        +pedirSilencio()
-        +liberarSilencio()
-        +actualizarVolumen()
-    }
-    RitnovaGame "1" --> "1" Partida : lleva la cuenta
-    RitnovaGame "1" *-- "*" Tecla : crea y mueve
-    RitnovaGame ..> Cancion : lee el patron
-    RitnovaGame ..> ConfiguracionAudio : lee velocidad y volumen
-    RitnovaGame ..> Habilidades : lee los factores
-    Partida ..> Juicio : recibe
-    Partida ..> Habilidades : aplica el multiplicador
-    Cancion "1" o-- "*" Nota : contiene
-    Nivel "*" --> "1" Cancion : usa por cancionId
-    Catalogo ..> Nivel : crea
-    Catalogo ..> Cancion : crea
-    Progreso ..> ConfiguracionAudio : guarda
-    Progreso ..> Habilidades : guarda
-```
-
-### Secuencia: el jugador toca un carril
-
-```mermaid
-sequenceDiagram
-    actor Jugador
-    participant Pantalla as JuegoScreen
-    participant Motor as RitnovaGame
-    participant Tecla
-    participant Partida
-    Jugador->>Motor: toca un carril
-    Motor->>Motor: calcula el carril y busca la tecla mas cercana
-    Motor->>Motor: juzga segun la diferencia de tiempo y las habilidades
-    Motor->>Partida: registrar(juicio)
-    alt Perfect o Great
-        Partida->>Partida: suma puntos con multiplicador y sube el combo
-        opt tecla larga
-            Motor->>Tecla: pasa a sosteniendo
-        end
-    else Bad o Miss
-        Partida->>Partida: resta vida segun las habilidades y reinicia el combo
-    end
-    Partida-->>Pantalla: avisa que hubo un cambio
-    Pantalla-->>Jugador: muestra puntos, combo, vida y juicio
-```
-
 ## Prerrequisitos
 
 **Para solo jugar**
@@ -480,57 +329,3 @@ El avance se ve en la pestaña **Actions** del repositorio y el resultado en **R
 - **Paquete para Google Play:** `flutter build appbundle --release`.
 - **Firma:** estos APK usan la firma de depuración. Para publicar en una tienda hará falta una firma propia (un archivo de claves `.jks`), que **nunca debe subirse al repositorio**.
 - **IPA de iOS:** no aplica por ahora. Compilar para iOS exige una Mac con Xcode y una cuenta de Apple Developer para firmar la app; el desarrollo actual es en Windows.
-
-## Protección de datos
-
-RITNOVA guarda lo mínimo y nada fuera del dispositivo.
-
-| Dato | Dónde se guarda |
-|---|---|
-| Mejor puntaje, favoritos, ajustes y habilidades | Almacenamiento local de la app (`shared_preferences`), en el espacio privado de la app dentro del teléfono |
-| Puntos, combo y vida de la partida | Solo en memoria mientras se juega; se borran al salir |
-| Datos personales (nombre, correo, ubicación, contactos) | No se piden ni se guardan |
-
-- La app **no tiene cuentas, ni anuncios, ni servidores propios**, y no necesita internet: la tipografía y el audio vienen dentro de la app.
-- El jugador puede borrar todo lo guardado desde **Opciones → Borrar progreso**, y desinstalar la app también lo elimina.
-- Si el repositorio es público, **no se suben** claves de firma, `key.properties`, `local.properties`, tokens ni contraseñas. El `.gitignore` de Flutter ya excluye los archivos generados y de configuración local, pero conviene revisar siempre la lista de cambios antes de cada commit.
-- Si más adelante se agregaran puntuaciones en línea o cuentas, tendrían que añadirse un aviso de privacidad y autenticación antes de publicar.
-
-## Audio y licencias
-
-- La música del menú, el efecto nova y la canción *Nova Sprint* son **originales**, creados para este proyecto.
-- Las canciones con licencia Creative Commons exigen crédito. Los créditos aparecen en **Opciones → Créditos** y su texto exacto está en [`LICENCIAS_AUDIO.md`](LICENCIAS_AUDIO.md). Las capturas de cada licencia se guardan en `docs/licencias/`.
-- *let's watch the stars* es CC BY-ND: el audio se usa **sin modificarlo** (solo se cambió el formato de archivo).
-- Las canciones de uso personal (con derechos de terceros) se identifican porque su nombre de archivo empieza con `personal`. El `.gitignore` las excluye de `assets/audio/` y `assets/niveles/`, y **no se publican ni se suben al repositorio**.
-- Antes de publicar cualquier otra canción hay que confirmar su licencia y agregar su crédito.
-
-## Estado y hoja de ruta
-
-**Hecho**
-
-- [x] Análisis y diseño: diagramas UML, wireframes, sistema de diseño y prototipo en Figma
-- [x] Proyecto Flutter con colores y estilos de texto en código
-- [x] Pantallas de Carga, Inicio, Niveles, Favoritos, Pantalla previa, Opciones, Habilidades, Cómo jugar y Créditos
-- [x] Motor de juego: carriles en perspectiva, teclas normales, largas, anchas y dobles, juicios, vida, combo y puntos
-- [x] Música sincronizada por reloj, con ajuste de sincronía y promedio de toques
-- [x] Niveles como archivos (`.json` y audio) y editor visual de niveles
-- [x] Efecto nova en combos 10, 25, 50, 75 y 100
-- [x] Pausa real, con cuenta 3-2-1 y pausa automática al minimizar
-- [x] Pantalla de resultados con rango y animaciones de fin
-- [x] Guardado de favoritos, récords, ajustes y habilidades
-- [x] Fuente Poppins incluida (sin conexión) y música del menú
-- [x] Habilidades (ayudas y retos) con multiplicador de puntos
-- [x] Créditos de las canciones con licencia
-- [x] Release automático del APK en cada push a `main` (GitHub Actions)
-
-**Pendiente**
-
-- [ ] Preparar la publicación en Android: nombre de paquete propio (hoy `com.example.ritnova`), ícono, firma propia, política de privacidad y ficha de la tienda
-- [ ] Confirmar la licencia de las canciones que aún no la tienen documentada
-- [ ] Pruebas documentadas (tabla de pruebas) y prueba completa en teléfono
-- [ ] Manual de usuario y manual técnico
-- [ ] Ideas opcionales: calibración guiada de la sincronía, vibración, mantener la pantalla encendida, otros tipos de nota (flicks y slides), niveles descargables y pruebas unitarias
-
-## Licencia
-
-Proyecto académico. Licencia del código por definir. El audio de terceros se rige por las licencias indicadas en [`LICENCIAS_AUDIO.md`](LICENCIAS_AUDIO.md).
