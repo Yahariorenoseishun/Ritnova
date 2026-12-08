@@ -1,15 +1,22 @@
 name: Release automático
 
+# Se ejecuta en cada push a main, y también a mano desde la pestaña Actions
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
+# Permiso para crear releases
 permissions:
   contents: write
 
+# Nombre estándar de los archivos: sin versión, siempre igual
+env:
+  NOMBRE_APP: Ritnova
+
 jobs:
-  apk:
+  # ---------- Android: genera Ritnova.apk ----------
+  android:
     runs-on: ubuntu-latest
     steps:
       - name: Descargar el código
@@ -37,24 +44,89 @@ jobs:
       - name: Construir el APK
         run: flutter build apk --release
 
-      - name: Ponerle nombre al APK
-        run: cp build/app/outputs/flutter-apk/app-release.apk ritnova-v1.0.${{ github.run_number }}.apk
+      - name: Ponerle el nombre estándar
+        run: cp build/app/outputs/flutter-apk/app-release.apk ${{ env.NOMBRE_APP }}.apk
+
+      - name: Guardar el APK para el release
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: ${{ env.NOMBRE_APP }}.apk
+
+  # ---------- iOS: genera Ritnova.ipa (sin firmar) ----------
+  ios:
+    runs-on: macos-latest
+    # Si iOS falla, el release sale igual con el APK
+    continue-on-error: true
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Instalar Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.5'
+          cache: true
+
+      - name: Descargar los paquetes
+        run: flutter pub get
+
+      - name: Construir la app de iOS (sin firma)
+        run: flutter build ios --release --no-codesign
+
+      - name: Empaquetar el IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
+          zip -qry ${{ env.NOMBRE_APP }}.ipa Payload
+
+      - name: Guardar el IPA para el release
+        uses: actions/upload-artifact@v4
+        with:
+          name: ipa
+          path: ${{ env.NOMBRE_APP }}.ipa
+
+  # ---------- Publica el release con lo que se haya construido ----------
+  release:
+    needs: [android, ios]
+    # Se publica si el APK salió bien, aunque iOS haya fallado
+    if: ${{ always() && needs.android.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar los archivos construidos
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Ver qué se va a publicar
+        run: ls -l dist
 
       - name: Publicar el release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: RITNOVA v1.0.${{ github.run_number }}
+          make_latest: true
           generate_release_notes: true
-          files: ritnova-v1.0.${{ github.run_number }}.apk
+          files: dist/*
           body: |
             RITNOVA: juego de ritmo.
 
+            Descarga directa (siempre apunta al último release)
+            Android: https://github.com/${{ github.repository }}/releases/latest/download/${{ env.NOMBRE_APP }}.apk
+            iOS (sin firmar): https://github.com/${{ github.repository }}/releases/latest/download/${{ env.NOMBRE_APP }}.ipa
+
             Cómo instalarlo
-            1. Descarga el archivo .apk
-            2. Ábrelo en tu teléfono  y permite instalar apps de esta fuente si te lo pide.
-            3. Juega con el teléfono en horizontal.
+            Android: abre el .apk en tu teléfono y permite instalar apps de esta fuente si te lo pide.
+            iOS: el .ipa no está firmado; instálalo con Sideloadly o AltStore usando tu Apple ID.
 
             Créditos de la música
+            Fly With Me by EuGenius & VikA | https://www.eugeniusmusic.com
+            Royalty Free Music by https://www.free-stock-music.com
+            Creative Commons / Attribution 4.0 International (CC BY 4.0)
+            https://creativecommons.org/licenses/by/4.0/
+
             "let's watch the stars" by Alex Coldfire, licencia CC BY-ND 4.0
             https://creativecommons.org/licenses/by-nd/4.0/
