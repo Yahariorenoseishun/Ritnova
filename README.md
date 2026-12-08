@@ -8,20 +8,9 @@ Las teclas caen por cuatro carriles y hay que tocarlas justo cuando cruzan la ba
 > **Descarga directa (siempre el último release):** [Android · Ritnova.apk](https://github.com/Yahariorenoseishun/Ritnova/releases/latest/download/Ritnova.apk) · [iOS · Ritnova.ipa, sin firmar](https://github.com/Yahariorenoseishun/Ritnova/releases/latest/download/Ritnova.ipa)
 
 <p align="center">
-  <img src="docs/capturas/portada.png" alt="RITNOVA" width="720">
+  <img src="imagen-1.png" alt="RITNOVA" width="720">
 </p>
 
-<p align="center">
-  <img src="docs/capturas/inicio.png" alt="Inicio" width="32%">
-  <img src="docs/capturas/niveles.png" alt="Niveles" width="32%">
-  <img src="docs/capturas/pre_nivel.png" alt="Pantalla previa con habilidades" width="32%">
-</p>
-<p align="center">
-  <img src="docs/capturas/juego.png" alt="Juego" width="32%">
-  <img src="docs/capturas/resultado.png" alt="Resultado" width="32%">
-</p>
-
-<p align="center"><sub>Imágenes de presentación: simulaciones de la interfaz de la app.</sub></p>
 
 ---
 
